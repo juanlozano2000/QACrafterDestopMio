@@ -22,6 +22,44 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
   const [workspace, setWorkspace] = useState('');
   const [createStructure, setCreateStructure] = useState(true);
 
+  const handleWorkspaceBrowse = async () => {
+    // 1) Entorno desktop (Electron): intentar usar API expuesta en preload
+    if ((window as any).electron?.selectFolder) {
+      try {
+        const folderPath = await (window as any).electron.selectFolder();
+        if (folderPath) {
+          console.log('Carpeta seleccionada (Electron):', folderPath);
+          setWorkspace(folderPath as string);
+        }
+        return;
+      } catch {
+        // usuario canceló o hubo un error
+      }
+    }
+
+    // 2) Entorno web: usar showDirectoryPicker si está disponible
+    if ('showDirectoryPicker' in window) {
+      try {
+        const dirHandle = await (window as any).showDirectoryPicker();
+        if (dirHandle && (dirHandle as any).name) {
+          console.log('Carpeta seleccionada (Web handle):', dirHandle);
+          // En navegador no se expone el path real por seguridad,
+          // solo el nombre lógico de la carpeta
+          setWorkspace((dirHandle as any).name as string);
+        }
+        return;
+      } catch {
+        // usuario canceló el diálogo
+      }
+    }
+
+    const manualPath = window.prompt('Ingresa la ruta de tu carpeta de automatizaciones:');
+    if (manualPath) {
+      console.log('Carpeta ingresada manualmente:', manualPath);
+      setWorkspace(manualPath);
+    }
+  };
+
   const handleNext = () => {
     if (step < 3) {
       setStep(step + 1);
@@ -105,10 +143,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                 </p>
                 <div className="flex gap-3 justify-center">
                   <Button size="lg" onClick={handleNext}>
-                    Configurar mi legajo
-                  </Button>
-                  <Button size="lg" variant="outline">
-                    Importar configuración existente
+                    Iniciar
                   </Button>
                 </div>
               </motion.div>
@@ -211,7 +246,12 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                         value={workspace}
                         onChange={(e) => setWorkspace(e.target.value)}
                       />
-                      <Button variant="outline" size="icon">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={handleWorkspaceBrowse}
+                      >
                         <FolderOpen className="w-4 h-4" />
                       </Button>
                     </div>

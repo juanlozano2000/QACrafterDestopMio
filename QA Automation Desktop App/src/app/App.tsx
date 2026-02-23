@@ -14,6 +14,7 @@ import ButtonExplorer from './components/ButtonExplorer';
 import POMList from './components/POMList';
 import CreatePOM from './components/CreatePOM';
 import Clients from './components/Clients';
+import MyTests from './components/MyTests';
 import ALM from './components/ALM';
 import PublishALM from './components/PublishALM';
 
@@ -48,6 +49,7 @@ export default function App() {
               <Route path="tests/create" element={<CreateTest />} />
               <Route path="tests/:id/run" element={<RunCenter />} />
               <Route path="tests/:id/results" element={<Results />} />
+              <Route path="my-tests" element={<MyTests />} />
               <Route path="clients" element={<Clients />} />
               <Route path="pom" element={<POMList />} />
               <Route path="pom/create" element={<CreatePOM />} />

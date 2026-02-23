@@ -1,14 +1,24 @@
-import { Outlet, Link, useLocation } from 'react-router';
-import { Home, FileText, Play, Settings, HelpCircle, Sparkles, Bell, User, Grid3x3, Layers, Users, Upload } from 'lucide-react';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router';
+import { Home, FileText, Play, Settings, HelpCircle, Sparkles, Bell, User, Grid3x3, Layers, Users, Upload, LogOut, TestTube } from 'lucide-react';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { Avatar, AvatarFallback } from './ui/avatar';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog';
 import { useEffect, useState } from 'react';
 
 export default function MainLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [user, setUser] = useState<any>(null);
+  const [showLogoutDialog, setShowLogoutDialog] = useState(false);
 
   useEffect(() => {
     const userData = localStorage.getItem('qa-desktop-user');
@@ -21,6 +31,7 @@ export default function MainLayout() {
     { path: '/', icon: Home, label: 'Dashboard' },
     { path: '/tests', icon: FileText, label: 'Test Sets' },
     { path: '/tests/create', icon: Sparkles, label: 'Crear Test' },
+    { path: '/my-tests', icon: TestTube, label: 'Mis tests' },
     { path: '/clients', icon: Users, label: 'Mis clientes' },
     { path: '/pom', icon: Layers, label: 'Page Object Model' },
     { path: '/button-explorer', icon: Grid3x3, label: 'Explorador de botones' },
@@ -32,6 +43,15 @@ export default function MainLayout() {
   const isActive = (path: string) => {
     if (path === '/') return location.pathname === '/';
     return location.pathname.startsWith(path);
+  };
+
+  const handleLogout = () => {
+    // Eliminar datos de usuario y estado de onboarding
+    localStorage.removeItem('qa-desktop-user');
+    localStorage.removeItem('qa-desktop-onboarded');
+    setUser(null);
+    // Forzar recarga para que App lea de nuevo el estado
+    window.location.href = '/onboarding';
   };
 
   return (
@@ -74,7 +94,10 @@ export default function MainLayout() {
         <Separator />
 
         <div className="p-4">
-          <div className="flex items-center gap-3 p-3 rounded-lg bg-muted">
+          <div 
+            onClick={() => setShowLogoutDialog(true)}
+            className="flex items-center gap-3 p-3 rounded-lg bg-muted cursor-pointer hover:bg-muted/80 transition-colors"
+          >
             <Avatar className="w-9 h-9">
               <AvatarFallback className="bg-primary text-primary-foreground">
                 {user?.nombre ? user.nombre.charAt(0) : user?.legajo?.charAt(1) || 'U'}
@@ -87,6 +110,18 @@ export default function MainLayout() {
               <p className="text-xs text-slate-500">{user?.rol === 'admin' ? 'Admin' : 'QA'}</p>
             </div>
           </div>
+        </div>
+
+        <div className="p-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start"
+            onClick={() => setShowLogoutDialog(true)}
+          >
+            <LogOut className="w-4 h-4 mr-2" />
+            Cerrar sesión
+          </Button>
         </div>
       </aside>
 
@@ -112,6 +147,32 @@ export default function MainLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Logout Dialog */}
+      <Dialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cerrar sesión</DialogTitle>
+            <DialogDescription>¿Estás seguro de que quieres cerrar sesión?</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowLogoutDialog(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={handleLogout}
+            >
+              Cerrar sesión
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

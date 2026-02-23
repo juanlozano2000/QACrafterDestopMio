@@ -142,44 +142,6 @@ export default function Dashboard() {
         
       </div>
 
-      {/* Integrations Status */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Estado de integraciones</CardTitle>
-          <CardDescription>Conexión con servicios externos</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 gap-4">
-            {integrations.map((integration) => (
-              <div
-                key={integration.name}
-                className="flex items-center justify-between p-4 border rounded-lg"
-              >
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                    integration.status === 'ok' ? 'bg-green-100' : 'bg-yellow-100'
-                  }`}>
-                    {integration.status === 'ok' ? (
-                      <CheckCircle2 className="w-5 h-5 text-green-600" />
-                    ) : (
-                      <AlertCircle className="w-5 h-5 text-yellow-600" />
-                    )}
-                  </div>
-                  <div>
-                    <p className="font-medium">{integration.name}</p>
-                    <p className="text-sm text-slate-500">
-                      Última sincronización: {integration.lastSync}
-                    </p>
-                  </div>
-                </div>
-                <Button variant="outline" size="sm">
-                  Configurar
-                </Button>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Quick Actions */}
       <Card className="bg-gradient-to-br from-slate-50 to-slate-100 border-slate-200">

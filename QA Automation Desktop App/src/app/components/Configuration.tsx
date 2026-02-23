@@ -217,72 +217,7 @@ automationName: XCUITest"
               </CardContent>
             </Card>
 
-            {/* ALM */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>ALM (Application Lifecycle Management)</CardTitle>
-                    <CardDescription>
-                      Configura la integración con tu sistema ALM
-                    </CardDescription>
-                  </div>
-                  <Badge variant="secondary" className="gap-1">
-                    <AlertCircle className="w-3 h-3" />
-                    No configurado
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-4">
-                  <div>
-                    <Label htmlFor="alm-url">URL del servidor ALM</Label>
-                    <Input
-                      id="alm-url"
-                      placeholder="https://alm.ejemplo.com"
-                      value={almUrl}
-                      onChange={(e) => setAlmUrl(e.target.value)}
-                      className="mt-1.5"
-                    />
-                  </div>
 
-                  <div>
-                    <Label htmlFor="alm-token">Token de acceso</Label>
-                    <div className="relative mt-1.5">
-                      <Input
-                        id="alm-token"
-                        type={showAlmKey ? 'text' : 'password'}
-                        placeholder="••••••••••••••••"
-                        value={almToken}
-                        onChange={(e) => setAlmToken(e.target.value)}
-                        className="pr-10"
-                      />
-                      <button
-                        onClick={() => setShowAlmKey(!showAlmKey)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showAlmKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      className="flex-1"
-                      onClick={() => handleTestConnection('ALM')}
-                    >
-                      <RefreshCw className="w-4 h-4 mr-2" />
-                      Probar conexión
-                    </Button>
-                    <Button className="flex-1" onClick={handleSave}>
-                      <Key className="w-4 h-4 mr-2" />
-                      Guardar credenciales
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
           </TabsContent>
 
           {/* Profile */}
@@ -370,10 +305,22 @@ automationName: XCUITest"
                   <h4 className="font-medium">Estructura de carpetas</h4>
                   <div className="bg-slate-50 border rounded-lg p-4 font-mono text-sm space-y-1">
                     <div>📁 Automation_Squad_Tribu/</div>
-                    <div className="ml-4">📁 tests/</div>
-                    <div className="ml-4">📁 results/</div>
-                    <div className="ml-4">📁 evidence/</div>
-                    <div className="ml-4">📁 config/</div>
+                    <div className="ml-4">📁 android/</div>
+                    <div className="ml-6">📁 tests/</div>
+                    <div className="ml-8">📄 tests_1.py</div>
+                    <div className="ml-8">📁 reports/</div>
+                    <div className="ml-10">📄 junit.xml</div>
+                    <div className="ml-6">🔑 browserstack.yml/</div>
+                    <div className="ml-6">🛠 Tools.py/</div>
+                    <div className="ml-6">🛠 Iniciar_sesion.py/</div>
+                    <div className="ml-4">📁 ios/</div>
+                    <div className="ml-6">📁 tests/</div>
+                    <div className="ml-8">📄 tests_1.py</div>
+                    <div className="ml-8">📁 reports/</div>
+                    <div className="ml-10">📄 junit.xml</div>
+                    <div className="ml-6">🔑 browserstack.yml/</div>
+                    <div className="ml-6">🛠 Tools.py/</div>
+                    <div className="ml-6">🛠 Iniciar_sesion.py/</div>
                   </div>
                 </div>
 
@@ -410,16 +357,6 @@ automationName: XCUITest"
                     </p>
                   </div>
                   <Switch id="debug-mode" />
-                </div>
-
-                <div className="flex items-center justify-between p-4 border rounded-lg">
-                  <div>
-                    <Label htmlFor="auto-screenshot">Screenshots automáticos</Label>
-                    <p className="text-sm text-slate-500">
-                      Captura screenshots en cada paso del test
-                    </p>
-                  </div>
-                  <Switch id="auto-screenshot" defaultChecked />
                 </div>
 
                 <div className="flex items-center justify-between p-4 border rounded-lg">
