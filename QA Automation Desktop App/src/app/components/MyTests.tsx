@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { Search, RefreshCw, ExternalLink, FileText, Calendar, CheckCircle2, XCircle, Clock, Filter, Code2, AlertCircle, Power, Pencil } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -36,6 +37,7 @@ interface Test {
 }
 
 export default function MyTests() {
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('todos');
   const [refreshing, setRefreshing] = useState(false);
@@ -342,10 +344,27 @@ export default function MyTests() {
             <Card>
               <CardContent className="p-12 text-center">
                 <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                <p className="text-slate-500">No se encontraron tests</p>
-                <p className="text-sm text-slate-400 mt-1">
-                  Intenta ajustar los filtros de búsqueda
-                </p>
+                {tests.length === 0 ? (
+                  <>
+                    <p className="text-slate-500">Todavía no tienes tests creados</p>
+                    <p className="text-sm text-slate-400 mt-1">
+                      Crea tu primer test para comenzar a automatizar.
+                    </p>
+                    <Button
+                      className="mt-4"
+                      onClick={() => navigate('/tests/create')}
+                    >
+                      Crear test
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-slate-500">No se encontraron tests</p>
+                    <p className="text-sm text-slate-400 mt-1">
+                      Intenta ajustar los filtros de búsqueda
+                    </p>
+                  </>
+                )}
               </CardContent>
             </Card>
           ) : (
