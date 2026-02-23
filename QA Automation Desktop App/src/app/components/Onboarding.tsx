@@ -6,8 +6,10 @@ import { Label } from './ui/label';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Badge } from './ui/badge';
-import { FileText, FolderOpen, User, CheckCircle2, Sparkles, Lock } from 'lucide-react';
+import { FileText, FolderOpen, User, CheckCircle2, Sparkles, Lock, ChevronsUpDown } from 'lucide-react';
 import { Switch } from './ui/switch';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
 
 interface OnboardingProps {
   onComplete: () => void;
@@ -19,8 +21,18 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
   const [nombre, setNombre] = useState('');
   const [password, setPassword] = useState('');
   const [rol, setRol] = useState('qa');
+  const [tribu, setTribu] = useState('');
+  const [tribuOpen, setTribuOpen] = useState(false);
   const [workspace, setWorkspace] = useState('');
   const [createStructure, setCreateStructure] = useState(true);
+
+  const tribus = [
+    'Medios de pago',
+    'Onboarding',
+    'Core Banking',
+    'Canales digitales',
+    'Experiencia de usuario',
+  ];
 
   const handleWorkspaceBrowse = async () => {
     // 1) Entorno desktop (Electron): intentar usar API expuesta en preload
@@ -73,6 +85,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
       nombre,
       password,
       rol,
+      tribu,
       workspace,
       createStructure
     }));
@@ -82,7 +95,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
   const isStepValid = () => {
     switch (step) {
       case 1:
-        return legajo.length > 0 && password.length > 0;
+        return legajo.length > 0 && password.length > 0 && tribu.length > 0;
       case 2:
         return workspace.length > 0;
       default:
@@ -181,6 +194,46 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                       onChange={(e) => setNombre(e.target.value)}
                       className="mt-1.5"
                     />
+                  </div>
+
+                  <div>
+                    <Label>Tribu *</Label>
+                    <Popover open={tribuOpen} onOpenChange={setTribuOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          role="combobox"
+                          aria-expanded={tribuOpen}
+                          className="mt-1.5 w-full justify-between"
+                        >
+                          {tribu || 'Selecciona tu tribu'}
+                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="p-0">
+                        <Command>
+                          <CommandInput placeholder="Buscar tribu..." />
+                          <CommandList>
+                            <CommandEmpty>Sin resultados.</CommandEmpty>
+                            <CommandGroup>
+                              {tribus.map((t) => (
+                                <CommandItem
+                                  key={t}
+                                  value={t}
+                                  onSelect={(currentValue) => {
+                                    setTribu(currentValue);
+                                    setTribuOpen(false);
+                                  }}
+                                >
+                                  {t}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
                   </div>
 
                   <div>
@@ -318,6 +371,10 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                         <Badge variant={rol === 'admin' ? 'default' : 'secondary'}>
                           {rol === 'admin' ? 'Admin' : 'QA Engineer'}
                         </Badge>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Tribu:</span>
+                        <span className="font-semibold">{tribu}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-600">Workspace:</span>

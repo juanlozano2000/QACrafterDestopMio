@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
 import { Search, RefreshCw, ExternalLink, FileText, Calendar, CheckCircle2, XCircle, Clock, Filter, Code2, AlertCircle, Power, Pencil } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -34,16 +33,17 @@ interface Test {
   docName: string;
   rutaArchivo: string;
   descripcion?: string;
+  duracionEstimadaMinutos: number;
 }
 
 export default function MyTests() {
-  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('todos');
   const [refreshing, setRefreshing] = useState(false);
   const [editingTest, setEditingTest] = useState<Test | null>(null);
   const [tempActivo, setTempActivo] = useState(false);
   const [tempValidado, setTempValidado] = useState(false);
+  const [tempDuracionEstimada, setTempDuracionEstimada] = useState(0);
 
   // Mock data - Replace with real data from localStorage or API
   const [tests, setTests] = useState<Test[]>([
@@ -57,6 +57,7 @@ export default function MyTests() {
       docName: 'evidencia_login_20240220.pdf',
       rutaArchivo: 'C:/qa-crafter/tests/test_login_principal.py',
       descripcion: 'Verifica el flujo de login con credenciales válidas',
+      duracionEstimadaMinutos: 5,
     },
     {
       id: '2',
@@ -68,6 +69,7 @@ export default function MyTests() {
       docName: 'evidencia_login_error_20240219.pdf',
       rutaArchivo: 'C:/qa-crafter/tests/test_login_invalido.py',
       descripcion: 'Valida mensajes de error con credenciales incorrectas',
+      duracionEstimadaMinutos: 3,
     },
     {
       id: '3',
@@ -79,6 +81,7 @@ export default function MyTests() {
       docName: 'evidencia_registro_20240218.pdf',
       rutaArchivo: 'C:/qa-crafter/tests/test_registro_usuario.py',
       descripcion: 'Crea un nuevo usuario en el sistema',
+      duracionEstimadaMinutos: 10,
     },
     {
       id: '4',
@@ -90,6 +93,7 @@ export default function MyTests() {
       docName: 'evidencia_carrito_20240217.pdf',
       rutaArchivo: 'C:/qa-crafter/tests/test_carrito_agregar.py',
       descripcion: 'Añade múltiples productos al carrito de compras',
+      duracionEstimadaMinutos: 7,
     },
     {
       id: '5',
@@ -101,6 +105,7 @@ export default function MyTests() {
       docName: 'evidencia_checkout_20240216.pdf',
       rutaArchivo: 'C:/qa-crafter/tests/test_checkout_completo.py',
       descripcion: 'Completa el proceso de compra end-to-end',
+      duracionEstimadaMinutos: 15,
     },
   ]);
 
@@ -122,6 +127,7 @@ export default function MyTests() {
     setEditingTest(test);
     setTempActivo(test.activo);
     setTempValidado(test.validado);
+    setTempDuracionEstimada(test.duracionEstimadaMinutos);
   };
 
   const handleSaveStatus = () => {
@@ -129,7 +135,7 @@ export default function MyTests() {
       setTests(
         tests.map((t) =>
           t.id === editingTest.id
-            ? { ...t, activo: tempActivo, validado: tempValidado }
+            ? { ...t, activo: tempActivo, validado: tempValidado, duracionEstimadaMinutos: tempDuracionEstimada }
             : t
         )
       );
@@ -344,27 +350,10 @@ export default function MyTests() {
             <Card>
               <CardContent className="p-12 text-center">
                 <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                {tests.length === 0 ? (
-                  <>
-                    <p className="text-slate-500">Todavía no tienes tests creados</p>
-                    <p className="text-sm text-slate-400 mt-1">
-                      Crea tu primer test para comenzar a automatizar.
-                    </p>
-                    <Button
-                      className="mt-4"
-                      onClick={() => navigate('/tests/create')}
-                    >
-                      Crear test
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-slate-500">No se encontraron tests</p>
-                    <p className="text-sm text-slate-400 mt-1">
-                      Intenta ajustar los filtros de búsqueda
-                    </p>
-                  </>
-                )}
+                <p className="text-slate-500">No se encontraron tests</p>
+                <p className="text-sm text-slate-400 mt-1">
+                  Intenta ajustar los filtros de búsqueda
+                </p>
               </CardContent>
             </Card>
           ) : (
@@ -494,6 +483,24 @@ export default function MyTests() {
                 />
               </div>
             )}
+            
+            <div className="flex items-center justify-between p-4 border border-slate-200 rounded-lg mt-4">
+              <div className="space-y-0.5">
+                <Label htmlFor="duracion-estimada" className="text-base font-medium">
+                  Duración estimada (minutos)
+                </Label>
+                <p className="text-sm text-slate-500">
+                  Tiempo estimado para la ejecución del test
+                </p>
+              </div>
+              <Input
+                id="duracion-estimada"
+                type="number"
+                value={tempDuracionEstimada}
+                onChange={(e) => setTempDuracionEstimada(Number(e.target.value))}
+                className="w-24"
+              />
+            </div>
           </div>
 
           <DialogFooter>
