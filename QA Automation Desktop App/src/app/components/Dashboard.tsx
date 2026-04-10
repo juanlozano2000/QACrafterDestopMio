@@ -50,7 +50,7 @@ export default function Dashboard() {
                   Crear nuevo test
                 </Button>
               </Link>
-              <Link to="/tests">
+              <Link to="/my-tests">
                 <Button size="lg" variant="outline" className="bg-white/10 border-white/20 text-white hover:bg-white/20">
                   Ver todos los tests
                 </Button>
