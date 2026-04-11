@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { BACKEND_URL, BROWSERSTACK_PROJECT_ID } from '../../config';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -30,6 +29,9 @@ import {
 import { Separator } from './ui/separator';
 import { toast } from 'sonner';
 
+const BACKEND_URL = 'http://127.0.0.1:8000';
+const BROWSERSTACK_PROJECT_ID = '2385284';
+
 interface Test {
   id: string;
   name: string;
@@ -51,6 +53,8 @@ interface TestSet {
   tests: Test[];
 }
 
+type MappedTestSet = TestSet & { timestamp: number };
+
 export default function TestSets() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
@@ -60,6 +64,21 @@ export default function TestSets() {
   const [testSets, setTestSets] = useState<TestSet[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadingBuildDetails, setLoadingBuildDetails] = useState<Set<string>>(new Set());
+
+  const formattedDuration = (seconds: number): string => {
+    const hours = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = Math.round(seconds % 60);
+    
+    if (hours > 0) {
+      return `${hours}h ${mins}m ${secs}s`;
+    }
+    if (mins > 0) {
+      return `${mins}m ${secs}s`;
+    }
+    return `${secs}s`;
+  };
 
   const fetchBuilds = async () => {
     try {
@@ -74,17 +93,24 @@ export default function TestSets() {
       // The new endpoint returns { id, name, builds: [...], pagination: {...} }
       // Extract the builds array and map to TestSet format
       const buildsArray = Array.isArray(data.builds) ? data.builds : [];
-      const mappedTestSets = buildsArray.map((build: any) => ({
+      const mappedTestSets: TestSet[] = buildsArray.map((build: any): MappedTestSet => ({
         id: build.build_id || build.id || build.name,
         buildName: build.name || 'Sin nombre',
-        executedAt: build.duration ? `${build.duration} seg` : 'N/A',
+        executedAt: build.duration ? formattedDuration(build.duration / 1000) : 'N/A',
         date: build.finished_at || build.started_at || 'Reciente',
+        timestamp: new Date(build.finished_at || build.started_at || 0).getTime(),
         platform: build.name?.toLowerCase().includes('android') ? 'Android' : build.name?.toLowerCase().includes('ios') ? 'iOS' : 'Unknown',
         totalTests: build.status_stats?.aggregate || 0,
         passedTests: build.status_stats?.passed || 0,
         failedTests: build.status_stats?.failed || 0,
         tests: [],
-      }));
+      }))
+      .sort((a: MappedTestSet, b: MappedTestSet) => b.timestamp - a.timestamp)
+      .map((item: MappedTestSet): TestSet => {
+        const { timestamp, ...test } = item;
+        void timestamp;
+        return test;
+      });
       
       setTestSets(mappedTestSets);
     } catch (error) {
@@ -106,14 +132,99 @@ export default function TestSets() {
     toast.success('Actualizando test sets...');
   };
 
+  const isBuildDetailsLoading = (buildId: string): boolean => {
+    return loadingBuildDetails.has(buildId);
+  };
+
   const toggleSetExpansion = (setId: string) => {
     const newExpanded = new Set(expandedSets);
     if (newExpanded.has(setId)) {
       newExpanded.delete(setId);
     } else {
       newExpanded.add(setId);
+      const selectedSet = testSets.find((set) => set.id === setId);
+      const hasLoadedTests = Boolean(selectedSet && selectedSet.tests.length > 0);
+      if (!hasLoadedTests && !isBuildDetailsLoading(setId)) {
+        loadBuildDetails(setId);
+      }
     }
     setExpandedSets(newExpanded);
+  };
+
+  const loadBuildDetails = async (buildId: string) => {
+    try {
+      setLoadingBuildDetails((prev) => new Set(prev).add(buildId));
+      const url = `${BACKEND_URL}/api/builds/${buildId}/details`;
+      const response = await fetch(url);
+
+      if (!response.ok) throw new Error('Error al obtener los detalles del build');
+
+      const details = await response.json();
+      console.log('Build details:', details);
+
+      // Extract tests from hierarchy structure
+      const extractTests = (hierarchy: any[]): Test[] => {
+        const tests: Test[] = [];
+
+        const traverse = (node: any, parentDevice?: string) => {
+          if (!node) return;
+
+          // Get device from root level if available
+          const device =
+            node.details?.device || parentDevice || 'Unknown Device';
+
+          // If this is a TEST node, extract test info
+          if (node.type === 'TEST' && node.details) {
+            // Duration comes in milliseconds, convert to seconds
+            const durationInSeconds = node.details.duration ? node.details.duration / 1000 : 0;
+            
+            const test: Test = {
+              id: node.details.observability_url || node.display_name,
+              name: node.display_name || 'Unknown Test',
+              status:
+                node.details.status === 'passed' ? 'passed' : 'failed',
+              duration: durationInSeconds
+                ? formattedDuration(durationInSeconds)
+                : 'N/A',
+              device: device,
+              platform: node.details?.os?.name?.toLowerCase() === 'android'
+                ? 'Android'
+                : 'iOS',
+            };
+            tests.push(test);
+          }
+
+          // Recursively process children
+          if (Array.isArray(node.children)) {
+            node.children.forEach((child: any) => traverse(child, device));
+          }
+        };
+
+        if (Array.isArray(hierarchy)) {
+          hierarchy.forEach((item) => traverse(item));
+        }
+
+        return tests;
+      };
+
+      const extractedTests = extractTests(details.hierarchy);
+
+      // Update test set with the extracted tests
+      setTestSets((prevSets) =>
+        prevSets.map((set) =>
+          set.id === buildId ? { ...set, tests: extractedTests } : set
+        )
+      );
+    } catch (error) {
+      console.error('Error fetching build details:', error);
+      toast.error('Error al cargar los detalles del build');
+    } finally {
+      setLoadingBuildDetails((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(buildId);
+        return newSet;
+      });
+    }
   };
 
   const toggleTestSelection = (testId: string) => {
@@ -253,6 +364,12 @@ export default function TestSets() {
           </div>
         </CardHeader>
         <CardContent>
+          {isRefreshing && (
+            <div className="mb-4 rounded-md border bg-slate-50 px-3 py-2 text-sm text-slate-600 flex items-center gap-2">
+              <RefreshCw className="w-4 h-4 animate-spin" />
+              Actualizando resultados...
+            </div>
+          )}
           <div className="flex gap-3 mb-6">
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -352,48 +469,74 @@ export default function TestSets() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          disabled={isBuildDetailsLoading(testSet.id) || testSet.tests.length === 0}
                           onClick={() => toggleSetSelection(testSet, !isSetFullySelected(testSet))}
                         >
                           {isSetFullySelected(testSet) ? 'Deseleccionar todos' : 'Seleccionar todos'}
                         </Button>
                       </div>
                       <div className="space-y-2">
-                        {testSet.tests.map((test) => (
-                          <div
-                            key={test.id}
-                            onClick={() => toggleTestSelection(test.id)}
-                            className="flex items-center gap-3 p-3 rounded-lg border hover:bg-slate-50 transition-colors cursor-pointer"
-                          >
-                            <Checkbox
-                              checked={selectedTests.has(test.id)}
-                              onCheckedChange={() => toggleTestSelection(test.id)}
-                              onClick={(e) => e.stopPropagation()}
-                            />
-                            <div className="flex-1 flex items-center gap-3">
-                              {test.status === 'passed' ? (
-                                <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0" />
-                              ) : (
-                                <XCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
-                              )}
-                              <div className="flex-1">
-                                <div className="font-medium">{test.name}</div>
-                                <div className="text-sm text-slate-500">
-                                  {test.device} • {test.duration}
+                        {isBuildDetailsLoading(testSet.id) ? (
+                          <>
+                            <div className="flex items-center gap-3 p-3 rounded-lg border animate-pulse">
+                              <div className="w-4 h-4 rounded bg-slate-200" />
+                              <div className="flex-1 space-y-2">
+                                <div className="h-3 w-48 bg-slate-200 rounded" />
+                                <div className="h-3 w-36 bg-slate-200 rounded" />
+                              </div>
+                              <div className="h-6 w-16 bg-slate-200 rounded" />
+                            </div>
+                            <div className="flex items-center gap-3 p-3 rounded-lg border animate-pulse">
+                              <div className="w-4 h-4 rounded bg-slate-200" />
+                              <div className="flex-1 space-y-2">
+                                <div className="h-3 w-44 bg-slate-200 rounded" />
+                                <div className="h-3 w-32 bg-slate-200 rounded" />
+                              </div>
+                              <div className="h-6 w-16 bg-slate-200 rounded" />
+                            </div>
+                          </>
+                        ) : testSet.tests.length > 0 ? (
+                          testSet.tests.map((test) => (
+                            <div
+                              key={test.id}
+                              onClick={() => toggleTestSelection(test.id)}
+                              className="flex items-center gap-3 p-3 rounded-lg border hover:bg-slate-50 transition-colors cursor-pointer"
+                            >
+                              <Checkbox
+                                checked={selectedTests.has(test.id)}
+                                onCheckedChange={() => toggleTestSelection(test.id)}
+                                onClick={(e) => e.stopPropagation()}
+                              />
+                              <div className="flex-1 flex items-center gap-3">
+                                {test.status === 'passed' ? (
+                                  <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0" />
+                                ) : (
+                                  <XCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+                                )}
+                                <div className="flex-1">
+                                  <div className="font-medium">{test.name}</div>
+                                  <div className="text-sm text-slate-500">
+                                    {test.device} • {test.duration}
+                                  </div>
                                 </div>
                               </div>
+                              <Badge
+                                variant={test.status === 'passed' ? 'default' : 'destructive'}
+                                className={
+                                  test.status === 'passed'
+                                    ? 'bg-green-100 text-green-700 border-green-200'
+                                    : 'bg-red-100 text-red-700 border-red-200'
+                                }
+                              >
+                                {test.status === 'passed' ? 'Passed' : 'Failed'}
+                              </Badge>
                             </div>
-                            <Badge
-                              variant={test.status === 'passed' ? 'default' : 'destructive'}
-                              className={
-                                test.status === 'passed'
-                                  ? 'bg-green-100 text-green-700 border-green-200'
-                                  : 'bg-red-100 text-red-700 border-red-200'
-                              }
-                            >
-                              {test.status === 'passed' ? 'Passed' : 'Failed'}
-                            </Badge>
+                          ))
+                        ) : (
+                          <div className="rounded-lg border border-dashed p-4 text-sm text-slate-500">
+                            No hay tests disponibles para este build.
                           </div>
-                        ))}
+                        )}
                       </div>
                     </div>
                   )}
