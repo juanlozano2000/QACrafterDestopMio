@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { BACKEND_URL, BROWSERSTACK_PROJECT_ID } from '../../config';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -63,12 +64,29 @@ export default function TestSets() {
   const fetchBuilds = async () => {
     try {
       setIsLoading(true);
-      const response = await fetch('http://127.0.0.1:8000/api/builds');
+      const url = `${BACKEND_URL}/api/projects/${BROWSERSTACK_PROJECT_ID}/builds?limit=100&offset=0`;
+      const response = await fetch(url);
 
       if (!response.ok) throw new Error('Error al obtener los builds');
 
       const data = await response.json();
-      setTestSets(Array.isArray(data) ? data : []);
+      
+      // The new endpoint returns { id, name, builds: [...], pagination: {...} }
+      // Extract the builds array and map to TestSet format
+      const buildsArray = Array.isArray(data.builds) ? data.builds : [];
+      const mappedTestSets = buildsArray.map((build: any) => ({
+        id: build.build_id || build.id || build.name,
+        buildName: build.name || 'Sin nombre',
+        executedAt: build.duration ? `${build.duration} seg` : 'N/A',
+        date: build.finished_at || build.started_at || 'Reciente',
+        platform: build.name?.toLowerCase().includes('android') ? 'Android' : build.name?.toLowerCase().includes('ios') ? 'iOS' : 'Unknown',
+        totalTests: build.status_stats?.aggregate || 0,
+        passedTests: build.status_stats?.passed || 0,
+        failedTests: build.status_stats?.failed || 0,
+        tests: [],
+      }));
+      
+      setTestSets(mappedTestSets);
     } catch (error) {
       console.error('Error fetching builds:', error);
       toast.error('Error de conexión con el backend de QACrafter');
