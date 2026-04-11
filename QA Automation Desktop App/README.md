@@ -11,7 +11,11 @@
 
   To use the BrowserStack-backed Test Sets screen, also run the local proxy in another terminal:
 
-  `py backend/server.py`
+  `pip install -r backend/requirements.txt`
 
-  The proxy reads `backend/.env` and forwards requests to BrowserStack without exposing the credentials in the browser.
+  `uvicorn backend.main:app --reload --port 8000`
+
+  Open Swagger at `http://127.0.0.1:8000/docs`.
+
+  The API reads `backend/.env` and forwards requests to BrowserStack without exposing the credentials in the browser.
   
