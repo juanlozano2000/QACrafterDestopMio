@@ -5,7 +5,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
-import { ArrowLeft, Upload, CheckCircle2, AlertCircle, Code } from 'lucide-react';
+import { ArrowLeft, Upload, CheckCircle2, AlertCircle, Code, Search } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface Test {
@@ -24,6 +24,9 @@ export default function PublishALM() {
   
   const [testSetId, setTestSetId] = useState('');
   const [isPublishing, setIsPublishing] = useState(false);
+  const [isSyncingBuild, setIsSyncingBuild] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [syncMessage, setSyncMessage] = useState('');
 
   // Generate JSON preview from selected tests
   const generateJsonReport = () => {
@@ -54,6 +57,11 @@ export default function PublishALM() {
       return;
     }
 
+    if (syncStatus !== 'success') {
+      toast.error('Debes sincronizar el build con ALM antes de publicar');
+      return;
+    }
+
     setIsPublishing(true);
     
     // Simulate ALM publishing
@@ -66,6 +74,35 @@ export default function PublishALM() {
         navigate('/tests');
       }, 1500);
     }, 2500);
+  };
+
+  const handleSyncBuild = () => {
+    if (!testSetId.trim()) {
+      toast.error('Ingresa el Test Set ID para sincronizar');
+      return;
+    }
+
+    setIsSyncingBuild(true);
+    setSyncStatus('idle');
+    setSyncMessage('Validando y asociando build con el Test Set...');
+
+    // Simulacion temporal hasta contar con la API real de ALM.
+    // Regla actual: solo IDs numericos.
+    setTimeout(() => {
+      const isValidFormat = /^\d+$/.test(testSetId.trim());
+
+      if (isValidFormat) {
+        setSyncStatus('success');
+        setSyncMessage('Formato valido. Validacion real pendiente de API ALM.');
+        toast.success('Test Set ID valido (simulacion)');
+      } else {
+        setSyncStatus('error');
+        setSyncMessage('ID invalido. Debe contener solo numeros (ej: 4051).');
+        toast.error('Formato de Test Set ID invalido');
+      }
+
+      setIsSyncingBuild(false);
+    }, 1200);
   };
 
   // Redirect if no tests selected
@@ -105,16 +142,49 @@ export default function PublishALM() {
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="testSetId">Test Set ID *</Label>
-              <Input
-                id="testSetId"
-                placeholder="Ej: TS-2026-001"
-                value={testSetId}
-                onChange={(e) => setTestSetId(e.target.value)}
-                className="max-w-md"
-              />
+              <div className="flex items-center gap-2 max-w-xl">
+                <Input
+                  id="testSetId"
+                  placeholder="Ej: 4051"
+                  value={testSetId}
+                  onChange={(e) => {
+                    setTestSetId(e.target.value);
+                    setSyncStatus('idle');
+                    setSyncMessage('');
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={handleSyncBuild}
+                  disabled={isSyncingBuild || !testSetId.trim()}
+                  title="Sincronizar build con ALM"
+                  aria-label="Sincronizar build con ALM"
+                >
+                  {isSyncingBuild ? (
+                    <div className="w-4 h-4 border-2 border-slate-500 border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <Search className="w-4 h-4" />
+                  )}
+                </Button>
+              </div>
               <p className="text-sm text-slate-500">
-                Ingresa el identificador del Test Set en ALM donde se publicarán los resultados
+                Ingresa el identificador numerico del Test Set en ALM donde se publicaran los resultados
               </p>
+              {syncMessage && (
+                <p
+                  className={`text-sm ${
+                    syncStatus === 'success'
+                      ? 'text-green-700'
+                      : syncStatus === 'error'
+                      ? 'text-red-700'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  {syncMessage}
+                </p>
+              )}
             </div>
 
             {/* Summary */}
@@ -181,7 +251,7 @@ export default function PublishALM() {
           </Button>
           <Button
             onClick={handlePublish}
-            disabled={!testSetId.trim() || isPublishing}
+            disabled={!testSetId.trim() || isPublishing || syncStatus !== 'success'}
             className="min-w-[180px]"
           >
             {isPublishing ? (
