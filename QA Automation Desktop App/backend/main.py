@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 ROOT_DIR = Path(__file__).resolve().parent
 ENV_FILE = ROOT_DIR / '.env'
 API_URL = 'https://api-cloud.browserstack.com/app-automate/builds.json'
+API_URL_BY_PROJECT = 'https://api-automation.browserstack.com/ext/v1/projects'
 
 
 def load_env_file() -> None:
@@ -99,6 +100,7 @@ def health() -> dict[str, str]:
     return {'status': 'ok'}
 
 
+# Endpoint to fetch recent ALL builds from BrowserStack App Automate
 @app.get('/api/builds')
 def get_builds(limit: int = Query(default=5, ge=1, le=50)) -> list[dict[str, Any]]:
     upstream_url = f'{API_URL}?limit={quote(str(limit))}'
@@ -115,6 +117,39 @@ def get_builds(limit: int = Query(default=5, ge=1, le=50)) -> list[dict[str, Any
             raw_body = response.read().decode('utf-8', errors='replace')
             payload = json.loads(raw_body)
             return normalize_builds(payload)
+    except HTTPError as error:
+        error_body = error.read().decode('utf-8', errors='replace')
+        try:
+            payload = json.loads(error_body)
+        except json.JSONDecodeError:
+            payload = {'error': error_body or error.reason}
+
+        raise HTTPException(status_code=error.code, detail=payload) from error
+    except URLError as error:
+        raise HTTPException(status_code=502, detail=f'Failed to reach BrowserStack: {error.reason}') from error
+
+
+@app.get('/api/projects/{project_id}/builds')
+def get_project_builds(
+    project_id: str,
+    limit: int = Query(default=100, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    """Fetch builds for a specific BrowserStack project via the new Automation API. Returns full project data without transformation."""
+    upstream_url = f'{API_URL_BY_PROJECT}/{quote(project_id)}/builds?limit={quote(str(limit))}&offset={quote(str(offset))}'
+    request = Request(
+        upstream_url,
+        headers={
+            'Authorization': get_auth_header(),
+            'Accept': 'application/json',
+        },
+    )
+
+    try:
+        with urlopen(request, timeout=30) as response:
+            raw_body = response.read().decode('utf-8', errors='replace')
+            payload = json.loads(raw_body)
+            return payload
     except HTTPError as error:
         error_body = error.read().decode('utf-8', errors='replace')
         try:
