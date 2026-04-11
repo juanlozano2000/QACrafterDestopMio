@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
@@ -56,64 +56,37 @@ export default function TestSets() {
   const [platformFilter, setPlatformFilter] = useState('all');
   const [expandedSets, setExpandedSets] = useState<Set<string>>(new Set());
   const [selectedTests, setSelectedTests] = useState<Set<string>>(new Set());
+  const [testSets, setTestSets] = useState<TestSet[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Mock data: Test Sets agrupados por ejecución
-  const testSets: TestSet[] = [
-    {
-      id: 'set-001',
-      buildName: 'Build #245 - Sprint 12',
-      executedAt: '10 min ago',
-      date: '20 Feb 2026, 14:30',
-      platform: 'Android',
-      totalTests: 18,
-      passedTests: 15,
-      failedTests: 3,
-      tests: [
-        { id: 't1', name: 'Login Flow', status: 'passed', duration: '2m 34s', device: 'Pixel 6', platform: 'Android' },
-        { id: 't2', name: 'Checkout Process', status: 'failed', duration: '3m 12s', device: 'Pixel 6', platform: 'Android' },
-        { id: 't3', name: 'Search Functionality', status: 'passed', duration: '1m 45s', device: 'Pixel 6', platform: 'Android' },
-        { id: 't4', name: 'Profile Update', status: 'passed', duration: '2m 10s', device: 'Pixel 6', platform: 'Android' },
-        { id: 't5', name: 'Cart Management', status: 'failed', duration: '0m 52s', device: 'Galaxy S22', platform: 'Android' },
-        { id: 't6', name: 'Wishlist Feature', status: 'passed', duration: '1m 30s', device: 'Galaxy S22', platform: 'Android' },
-        { id: 't7', name: 'Password Reset', status: 'passed', duration: '2m 05s', device: 'Galaxy S22', platform: 'Android' },
-        { id: 't8', name: 'Push Notifications', status: 'failed', duration: '1m 12s', device: 'Pixel 6', platform: 'Android' },
-      ],
-    },
-    {
-      id: 'set-002',
-      buildName: 'Build #244 - Hotfix',
-      executedAt: '2 hours ago',
-      date: '20 Feb 2026, 12:15',
-      platform: 'iOS',
-      totalTests: 12,
-      passedTests: 11,
-      failedTests: 1,
-      tests: [
-        { id: 't9', name: 'Login Flow', status: 'passed', duration: '2m 28s', device: 'iPhone 14', platform: 'iOS' },
-        { id: 't10', name: 'Checkout Process', status: 'passed', duration: '3m 05s', device: 'iPhone 14', platform: 'iOS' },
-        { id: 't11', name: 'Search Functionality', status: 'passed', duration: '1m 40s', device: 'iPhone 14', platform: 'iOS' },
-        { id: 't12', name: 'Profile Update', status: 'failed', duration: '0m 48s', device: 'iPhone 13', platform: 'iOS' },
-        { id: 't13', name: 'Cart Management', status: 'passed', duration: '2m 15s', device: 'iPhone 13', platform: 'iOS' },
-      ],
-    },
-    {
-      id: 'set-003',
-      buildName: 'Build #243 - Regression',
-      executedAt: '1 day ago',
-      date: '19 Feb 2026, 16:45',
-      platform: 'Android',
-      totalTests: 25,
-      passedTests: 25,
-      failedTests: 0,
-      tests: [
-        { id: 't14', name: 'Login Flow', status: 'passed', duration: '2m 30s', device: 'Pixel 6', platform: 'Android' },
-        { id: 't15', name: 'Checkout Process', status: 'passed', duration: '3m 10s', device: 'Pixel 6', platform: 'Android' },
-        { id: 't16', name: 'Search Functionality', status: 'passed', duration: '1m 50s', device: 'Galaxy S22', platform: 'Android' },
-        { id: 't17', name: 'Profile Update', status: 'passed', duration: '2m 00s', device: 'Galaxy S22', platform: 'Android' },
-      ],
-    },
-  ];
+  const fetchBuilds = async () => {
+    try {
+      setIsLoading(true);
+      const response = await fetch('http://127.0.0.1:8000/api/builds');
+
+      if (!response.ok) throw new Error('Error al obtener los builds');
+
+      const data = await response.json();
+      setTestSets(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Error fetching builds:', error);
+      toast.error('Error de conexión con el backend de QACrafter');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchBuilds();
+  }, []);
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    fetchBuilds();
+    toast.success('Actualizando test sets...');
+  };
 
   const toggleSetExpansion = (setId: string) => {
     const newExpanded = new Set(expandedSets);
@@ -151,11 +124,6 @@ export default function TestSets() {
     return testSet.tests.every((test) => selectedTests.has(test.id));
   };
 
-  const isSetPartiallySelected = (testSet: TestSet): boolean => {
-    const selectedCount = testSet.tests.filter((test) => selectedTests.has(test.id)).length;
-    return selectedCount > 0 && selectedCount < testSet.tests.length;
-  };
-
   const filteredTestSets = testSets.filter((set) => {
     const matchesSearch = set.buildName.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesPlatform = platformFilter === 'all' || set.platform === platformFilter;
@@ -167,23 +135,76 @@ export default function TestSets() {
       toast.error('Selecciona al menos un test para impactar en ALM');
       return;
     }
-    
-    // Collect all selected test objects
-    const allTests = testSets.flatMap(set => set.tests);
+
+    const allTests = testSets.flatMap((set) => set.tests);
     const selectedTestObjects = allTests.filter(test => selectedTests.has(test.id));
-    
-    // Navigate to publish ALM screen with selected tests
+
     navigate('/alm/publish', { state: { selectedTests: selectedTestObjects } });
   };
 
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    // Simulate a refresh operation
-    setTimeout(() => {
-      setIsRefreshing(false);
-      toast.success('Test sets actualizados');
-    }, 2000);
-  };
+  if (isLoading && testSets.length === 0) {
+    return (
+      <div className="p-8">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Test Sets</CardTitle>
+                <p className="text-sm text-slate-500 mt-1">
+                  Visualiza test sets ejecutados y selecciona tests para impactar en ALM
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={handleRefresh}
+                  disabled={isRefreshing}
+                  className="relative"
+                >
+                  <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                </Button>
+                <Button onClick={handleImpactALM} disabled={selectedTests.size === 0}>
+                  <Upload className="w-4 h-4 mr-2" />
+                  Impactar en ALM ({selectedTests.size})
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex gap-3 mb-6">
+              <div className="flex-1 relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                  placeholder="Buscar por nombre de build..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+              <Select value={platformFilter} onValueChange={setPlatformFilter}>
+                <SelectTrigger className="w-[180px]">
+                  <Filter className="w-4 h-4 mr-2" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas las plataformas</SelectItem>
+                  <SelectItem value="Android">Android</SelectItem>
+                  <SelectItem value="iOS">iOS</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="text-center py-12 border rounded-lg">
+              <Package className="w-12 h-12 mx-auto text-slate-300 mb-3" />
+              <p className="text-slate-600 mb-2">Cargando test sets</p>
+              <p className="text-sm text-slate-500">Estamos consultando los resultados ejecutados</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="p-8">
@@ -214,7 +235,6 @@ export default function TestSets() {
           </div>
         </CardHeader>
         <CardContent>
-          {/* Filters */}
           <div className="flex gap-3 mb-6">
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -238,7 +258,6 @@ export default function TestSets() {
             </Select>
           </div>
 
-          {/* Test Sets List */}
           <div className="space-y-4">
             {filteredTestSets.length > 0 ? (
               filteredTestSets.map((testSet) => (
@@ -297,7 +316,7 @@ export default function TestSets() {
                             <div
                               className="h-full bg-green-500"
                               style={{
-                                width: `${(testSet.passedTests / testSet.totalTests) * 100}%`,
+                                width: `${(testSet.totalTests > 0 ? testSet.passedTests / testSet.totalTests : 0) * 100}%`,
                               }}
                             />
                           </div>
@@ -306,7 +325,6 @@ export default function TestSets() {
                     </div>
                   </div>
 
-                  {/* Expanded Test List */}
                   {expandedSets.has(testSet.id) && (
                     <div className="p-4">
                       <div className="flex items-center justify-between mb-3">
@@ -348,7 +366,11 @@ export default function TestSets() {
                             </div>
                             <Badge
                               variant={test.status === 'passed' ? 'default' : 'destructive'}
-                              className={test.status === 'passed' ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'}
+                              className={
+                                test.status === 'passed'
+                                  ? 'bg-green-100 text-green-700 border-green-200'
+                                  : 'bg-red-100 text-red-700 border-red-200'
+                              }
                             >
                               {test.status === 'passed' ? 'Passed' : 'Failed'}
                             </Badge>
@@ -363,23 +385,18 @@ export default function TestSets() {
               <div className="text-center py-12 border rounded-lg">
                 <Package className="w-12 h-12 mx-auto text-slate-300 mb-3" />
                 <p className="text-slate-600 mb-2">No se encontraron test sets</p>
-                <p className="text-sm text-slate-500">
-                  Los test sets ejecutados aparecerán aquí
-                </p>
+                <p className="text-sm text-slate-500">Los test sets ejecutados aparecerán aquí</p>
               </div>
             )}
           </div>
 
-          {/* Summary Footer */}
           {selectedTests.size > 0 && (
             <>
               <Separator className="my-6" />
               <div className="flex items-center justify-between p-4 bg-primary/5 rounded-lg">
                 <div className="text-sm">
                   <span className="font-medium">{selectedTests.size} test(s) seleccionado(s)</span>
-                  <span className="text-slate-500 ml-2">
-                    para impactar en ALM
-                  </span>
+                  <span className="text-slate-500 ml-2">para impactar en ALM</span>
                 </div>
                 <Button onClick={handleImpactALM}>
                   <Upload className="w-4 h-4 mr-2" />
